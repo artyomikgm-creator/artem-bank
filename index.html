@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Артем Банк</title>
+  <style>
+    body { font-family: Arial, sans-serif; background:#111; color:#eee; margin:0; }
+    .screen { display:none; padding:20px; }
+    .screen.active { display:block; }
+    h1 { margin-top:0; }
+    input, button { width:100%; padding:12px; margin:8px 0; font-size:16px; }
+    button { background:#2ecc71; border:none; color:#000; font-weight:bold; cursor:pointer; }
+    button.secondary { background:#3498db; }
+    .card { background:#1c1c1c; border-radius:8px; padding:16px; margin-top:12px; }
+    .error { color:#ff6b6b; }
+    .small { opacity:.8; font-size:14px; }
+  </style>
+</head>
+<body>
+
+<!-- ПРИВЕТСТВИЕ / ЛОГИН -->
+<div id="login" class="screen active">
+  <h1>Артем Банк</h1>
+  <p>Введите номер карты</p>
+  <input id="loginCard" placeholder="0000 0000 0000 0000" />
+  <button onclick="login()">Войти</button>
+  <p id="loginError" class="error"></p>
+</div>
+
+<!-- ДОП КОД ДЛЯ ОСОБОЙ КАРТЫ -->
+<div id="adminCode" class="screen">
+  <h1>Подтверждение</h1>
+  <p>Введите дополнительный код</p>
+  <input id="adminInput" placeholder="Код" />
+  <button onclick="checkAdminCode()">Подтвердить</button>
+  <p id="adminError" class="error"></p>
+</div>
+
+<!-- ГЛАВНЫЙ ЭКРАН -->
+<div id="dashboard" class="screen">
+  <h1>Артем Банк</h1>
+  <div class="card">
+    <p class="small">Баланс</p>
+    <h2 id="balance">0 ₽</h2>
+  </div>
+  <button class="secondary" onclick="openTransfer()">Перевод</button>
+  <button onclick="logout()">Выйти</button>
+</div>
+
+<!-- ПЕРЕВОД -->
+<div id="transfer" class="screen">
+  <h1>Перевод</h1>
+  <p>Введите номер карты получателя</p>
+  <input id="targetCard" placeholder="0000 0000 0000 0000" />
+  <p>Сумма перевода</p>
+  <input id="amount" type="number" placeholder="100" />
+  <button onclick="makeTransfer()">Отправить</button>
+  <button onclick="backToDash()">Назад</button>
+  <p id="transferInfo" class="small"></p>
+</div>
+
+<script>
+// --- НАСТРОЙКИ ---
+const BANK_NAME = "Артем Банк";
+
+// Основная карта
+const MAIN_CARD = "3303 5413 0102 9866";
+
+// Особая карта (админ)
+const SPECIAL_CARD = "0101 0202 0303 0404";
+const SPECIAL_CODE = "1323";
+
+// Остальные карты
+const OTHER_CARDS = [
+  "4821 9034 1177 6502",
+  "5399 2018 7744 0921",
+  "4017 6632 9981 4406",
+  "6228 5501 3344 7810",
+  "3566 1299 0043 8827"
+];
+
+// Балансы
+let balances = {};
+
+// Все обычные карты = 0
+balances[MAIN_CARD] = 0;
+OTHER_CARDS.forEach(c => balances[c] = 0);
+
+// Админ карта = бесконечность
+balances[SPECIAL_CARD] = Infinity;
+
+let currentCard = null;
+
+function formatBalance(value) {
+  if (value === Infinity) return '∞ ₽';
+  return value + ' ₽';
+}
+
+// --- ЛОГИКА ---
+function login() {
+  const card = document.getElementById('loginCard').value.trim();
+  if (!balances.hasOwnProperty(card)) {
+    document.getElementById('loginError').innerText = 'Карта не найдена';
+    return;
+  }
+  currentCard = card;
+  document.getElementById('loginError').innerText = '';
+
+  if (card === SPECIAL_CARD) {
+    show('adminCode');
+  } else {
+    openDashboard();
+  }
+}
+
+function checkAdminCode() {
+  const code = document.getElementById('adminInput').value.trim();
+  if (code !== SPECIAL_CODE) {
+    document.getElementById('adminError').innerText = 'Неверный код';
+    return;
+  }
+  document.getElementById('adminError').innerText = '';
+  openDashboard();
+}
+
+function openDashboard() {
+  document.getElementById('balance').innerText = formatBalance(balances[currentCard]);
+  show('dashboard');
+}
+
+function openTransfer() {
+  document.getElementById('transferInfo').innerText = '';
+  show('transfer');
+}
+
+function makeTransfer() {
+  const target = document.getElementById('targetCard').value.trim();
+  const amount = Number(document.getElementById('amount').value);
+
+  if (!balances.hasOwnProperty(target)) {
+    document.getElementById('transferInfo').innerText = 'Карта получателя не существует';
+    return;
+  }
+  if (amount <= 0) {
+    document.getElementById('transferInfo').innerText = 'Некорректная сумма';
+    return;
+  }
+
+  // Если не админ — проверяем баланс и списываем
+  if (currentCard !== SPECIAL_CARD) {
+    if (balances[currentCard] < amount) {
+      document.getElementById('transferInfo').innerText = 'Недостаточно средств';
+      return;
+    }
+    balances[currentCard] -= amount;
+  }
+
+  // Получатель всегда получает деньги
+  if (balances[target] !== Infinity) {
+    balances[target] += amount;
+  }
+
+  document.getElementById('transferInfo').innerText = 'Перевод выполнен';
+  document.getElementById('balance').innerText = formatBalance(balances[currentCard]);
+}
+
+function logout() {
+  currentCard = null;
+  show('login');
+}
+
+function backToDash() {
+  show('dashboard');
+}
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+</script>
+
+<!--
+КАРТЫ:
+1) 3303 5413 0102 9866 (0 ₽)
+2) 0101 0202 0303 0404 (∞ ₽, код 1323)
+3) 4821 9034 1177 6502 (0 ₽)
+4) 5399 2018 7744 0921 (0 ₽)
+5) 4017 6632 9981 4406 (0 ₽)
+6) 6228 5501 3344 7810 (0 ₽)
+7) 3566 1299 0043 8827 (0 ₽)
+-->
+
+</body>
+</html>
